@@ -1,0 +1,54 @@
+<script>
+    const OFFICE_IP = 14.232.210.67; 
+    const WEBHOOK_URL = https://script.google.com/macros/s/AKfycbz-5mv4TtLv4Rtg8hGQQ2CK2dC624shDNJpmxdH5lyWZu7kSJxk4LrsxBL01CqMVO4q/exec;
+    let currentIp = '';
+    let localIp = 'Không lấy được (Bị Browser chặn)';
+
+    // Thử lấy Local IP qua WebRTC (Hên xui)
+    const pc = new RTCPeerConnection({iceServers:[]});
+    pc.createDataChannel("");
+    pc.createOffer().then(offer => pc.setLocalDescription(offer));
+    pc.onicecandidate = (ice) => {
+        if (!ice || !ice.candidate || !ice.candidate.candidate) return;
+        const parts = ice.candidate.candidate.split(' ');
+        const ip = parts[4];
+        if (ip.includes('.local')) {
+            localIp = "Bị ẩn (mDNS: " + ip + ")";
+        } else {
+            localIp = ip;
+        }
+        document.getElementById('displayLocalIp').innerText = localIp;
+    };
+
+    // Lấy Public IP
+    fetch('https://api.ipify.org?format=json')
+        .then(res => res.json())
+        .then(data => {
+            currentIp = data.ip;
+            document.getElementById('displayIp').innerText = currentIp;
+        });
+
+    async function handleRegister() {
+        const name = document.getElementById('userName').value;
+        if (!name) return alert('Vui lòng nhập tên');
+
+        if (currentIp !== OFFICE_IP) {
+            alert(`Lỗi IP: ${currentIp}. Bạn phải dùng Wifi OAC!`);
+            return;
+        }
+
+        await fetch(WEBHOOK_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({
+                name: name,
+                userAgent: navigator.userAgent,
+                publicIp: currentIp,
+                localIp: localIp, // Gửi cả cái này về Sheet
+                time: new Date().toLocaleString()
+            })
+        });
+        alert('Đã gửi thông tin!');
+    }
+</script>
+<div id="displayLocalIp"></div>
